@@ -25,7 +25,7 @@ import {
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 
-const VERSION = "0.3.1";
+const VERSION = "0.3.2";
 
 // ---- Config ----
 
@@ -66,11 +66,11 @@ const TOOLS: Tool[] = [
   {
     name: "toreador_create_checkout",
     description:
-      "Create a crypto payment request (checkout) for an invoice in USD or EUR. Returns a hosted payment page URL to give to the payer, who picks a stablecoin (USDC, USDT, EURC…) and a network there; funds go straight to the merchant's wallet (non-custodial). Use toreador_get_payment to track it. This is the main tool for selling something.",
+      "Create a crypto payment request (checkout) for an invoice in USD or EUR. Returns a hosted payment page URL to give to the payer, who picks a stablecoin (USDC, USDT, EURC…) and a network there; funds go straight to the merchant's wallet (non-custodial). The networks offered follow the receiving wallet: Ethereum-type networks for an EVM address, USDC on Solana for a Solana address. Use toreador_get_payment to track it. This is the main tool for selling something.",
     inputSchema: {
       type: "object",
       properties: {
-        amount: { type: "number", description: "Invoice amount in the currency (e.g. 49.9).", exclusiveMinimum: 0, maximum: 1000000 },
+        amount: { type: "number", description: "Invoice amount in the currency (e.g. 49.9): minimum 0.01, rounded to the nearest cent.", minimum: 0.01, maximum: 1000000 },
         currency: { type: "string", enum: ["USD", "EUR"], description: "Invoice currency." },
         recipientAddress: ADDRESS_PROPERTY,
         reference: { type: "string", description: "The merchant's own identifier for this payment (order id, invoice number), max 255 characters. Echoed in webhooks and payment objects.", maxLength: 255 },
@@ -119,7 +119,7 @@ const TOOLS: Tool[] = [
   {
     name: "toreador_list_wallets",
     description:
-      "List the receiving wallets registered on the merchant's account (address, label, family evm/solana/bitcoin, custodial or self-custodial, accepted rails). Call it before creating a checkout, QR code or session: the recipientAddress must be one of these.",
+      "List the receiving wallets registered on the merchant's account (address, label, family evm/solana/bitcoin, custodial or self-custodial, accepted token and network pairs). Call it before creating a checkout, QR code or session: the recipientAddress must be one of these.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
@@ -149,7 +149,7 @@ const TOOLS: Tool[] = [
       properties: {
         token: { type: "string", description: "Token symbol, e.g. BTC, ETH, SOL, POL, USDC (Solana)." },
         chainId: { type: "string", description: "Chain identifier, e.g. bitcoin, ethereum, base, polygon, arbitrum, bnb, avalanche, solana (see toreador_list_tokens)." },
-        amount: { type: "string", description: "Amount in the token's natural unit as a decimal string (e.g. \"0.001\")." },
+        amount: { type: "string", description: "Amount in the token's natural unit as a decimal string (e.g. \"0.001\"), with no more decimals than the token has." },
         recipientAddress: ADDRESS_PROPERTY,
         format: { type: "string", enum: ["png", "svg", "text"], description: "QR output format, default png. Use \"text\" when the user works in a terminal or any text-only interface: the QR code comes back as block characters (qrCodeText) to show in a code block." },
         textBackground: { type: "string", enum: ["dark", "light"], description: "Only for format \"text\": the background of the user's terminal, default dark. A wrong background gives an inverted QR code that many phones cannot read." },
@@ -167,7 +167,7 @@ const TOOLS: Tool[] = [
       properties: {
         token: { type: "string", description: "Stablecoin symbol, e.g. USDC, USDT, EURC." },
         chainId: { type: "string", description: "EVM chain identifier (see toreador_list_tokens)." },
-        amount: { type: "string", description: "Amount in the token's natural unit as a decimal string." },
+        amount: { type: "string", description: "Amount in the token's natural unit as a decimal string, with no more decimals than the token has." },
         recipientAddress: ADDRESS_PROPERTY,
       },
       required: ["token", "chainId", "amount", "recipientAddress"],

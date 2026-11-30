@@ -2,7 +2,7 @@
   "name": "toreador",
   "owner": {
     "name": "Toreador",
-    "email": "dev@toreador.io"
+    "email": "support@toreador.io"
   },
   "metadata": {
     "description": "The official Toreador plugin for Claude: payment requests in stablecoins, payment status and direct QR codes. Non-custodial."
