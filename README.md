@@ -20,11 +20,11 @@ The tools can create and read payment objects; none of them can move funds or ch
 | `toreador_create_checkout` | Create a payment request for an invoice in USD or EUR. Returns the hosted payment page URL; the payer picks the stablecoin and network, and funds go straight to your wallet. The main tool. |
 | `toreador_get_payment` | Status, token, chain, amount, transaction hash and timeline of a payment, by checkout id or session id. |
 | `toreador_list_payments` | Recent payment sessions of the whole team, with reference-rate provenance, checkout id, reference and establishment. Paginated; can be limited to one establishment. |
-| `toreador_list_wallets` | Receiving wallets registered on the account. The recipient of any payment must be one of them. |
+| `toreador_list_wallets` | Receiving wallets registered on the account. The recipient of any payment must be one of them. Tron wallets come apart (`addressOnlyWallets`): direct QR codes only. |
 | `toreador_list_establishments` | Establishments (points of sale) of the organization. An id limits `toreador_list_payments` to one of them, or attaches a new checkout to it. |
-| `toreador_list_tokens` | Payable (token, chain) pairs for the key's environment, chain names and explorer links. |
+| `toreador_list_tokens` | Payable (token, chain) pairs for the key's environment, chain names and explorer links. Tron (TRX, USDT) comes apart (`addressOnly`): direct QR codes only. |
 | `toreador_get_account` | Plan, environment, subscription, monthly quota and limits. |
-| `toreador_generate_qr` | Untracked QR code for a native token (BTC, ETH, SOL, POL…) or USDC on Solana. |
+| `toreador_generate_qr` | Untracked QR code for a native token (BTC, ETH, SOL, POL…) or USDC on Solana. On Tron (TRX, USDT) the QR code carries the address only: the payer types the amount. |
 | `toreador_create_session` | Advanced: a payment session for an exact stablecoin amount on a given EVM chain. |
 | `toreador_screen_address` | Sanctions screening (OFAC, EU, UN) of an address. |
 

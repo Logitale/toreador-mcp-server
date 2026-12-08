@@ -25,7 +25,7 @@ import {
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 
-const VERSION = "0.3.2";
+const VERSION = "0.3.3";
 
 // ---- Config ----
 
@@ -59,7 +59,7 @@ const ENV = TOREADOR_API_KEY.startsWith("tor_test_") ? "test" : "live";
 const ADDRESS_PROPERTY = {
   type: "string",
   description:
-    "Receiving address. It MUST be one of the wallets registered on the merchant's Toreador account: call toreador_list_wallets first and pick one. Any other address is rejected (address_not_registered).",
+    "Receiving address. It MUST be one of the wallets registered on the merchant's Toreador account: call toreador_list_wallets first and pick one. Any other address is rejected (address_not_registered). A wallet listed under addressOnlyWallets (Tron) can only receive toreador_generate_qr on Tron, never a checkout or a session.",
 };
 
 const TOOLS: Tool[] = [
@@ -119,7 +119,7 @@ const TOOLS: Tool[] = [
   {
     name: "toreador_list_wallets",
     description:
-      "List the receiving wallets registered on the merchant's account (address, label, family evm/solana/bitcoin, custodial or self-custodial, accepted token and network pairs). Call it before creating a checkout, QR code or session: the recipientAddress must be one of these.",
+      "List the receiving wallets registered on the merchant's account (address, label, family evm/solana/bitcoin, custodial or self-custodial, accepted token and network pairs). Call it before creating a checkout, QR code or session: the recipientAddress must be one of these. Tron wallets come apart, under addressOnlyWallets: they can only receive a direct QR code on Tron (toreador_generate_qr), never a checkout or a session.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
@@ -131,7 +131,7 @@ const TOOLS: Tool[] = [
   {
     name: "toreador_list_tokens",
     description:
-      "List the payable (token, chain) pairs for this key's environment, with chain names, explorer link templates and stablecoin pegs. Use it to build a valid `rails` restriction or to answer which cryptos and networks are supported.",
+      "List the payable (token, chain) pairs for this key's environment, with chain names, explorer link templates and stablecoin pegs. Use it to build a valid `rails` restriction or to answer which cryptos and networks are supported. Apart from that matrix, `addressOnly` lists the networks where only a direct QR code of the address exists (Tron: TRX and USDT): usable with toreador_generate_qr, never in a `rails` restriction, never tracked.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
@@ -143,12 +143,12 @@ const TOOLS: Tool[] = [
   {
     name: "toreador_generate_qr",
     description:
-      "Generate a payment QR code for a native token (BTC, ETH, SOL, POL…) or a Solana SPL token (USDC on Solana): returns the on-chain payment URI (BIP-21, EIP-681, Solana Pay) and the QR image as a base64 PNG data URI (or SVG). No tracking: for a tracked payment use toreador_create_checkout.",
+      "Generate a payment QR code for a native token (BTC, ETH, SOL, POL…) or a Solana SPL token (USDC on Solana): returns the on-chain payment URI (BIP-21, EIP-681, Solana Pay) and the QR image as a base64 PNG data URI (or SVG). On Tron (chainId tron, for TRX and USDT) the QR code carries the receiving address only (qrContent: \"address\"): the payer picks the token and types the amount in their own wallet. No tracking: for a tracked payment use toreador_create_checkout (not available on Tron).",
     inputSchema: {
       type: "object",
       properties: {
-        token: { type: "string", description: "Token symbol, e.g. BTC, ETH, SOL, POL, USDC (Solana)." },
-        chainId: { type: "string", description: "Chain identifier, e.g. bitcoin, ethereum, base, polygon, arbitrum, bnb, avalanche, solana (see toreador_list_tokens)." },
+        token: { type: "string", description: "Token symbol, e.g. BTC, ETH, SOL, POL, USDC (Solana), TRX or USDT (Tron)." },
+        chainId: { type: "string", description: "Chain identifier, e.g. bitcoin, ethereum, base, polygon, arbitrum, bnb, avalanche, solana, tron (see toreador_list_tokens)." },
         amount: { type: "string", description: "Amount in the token's natural unit as a decimal string (e.g. \"0.001\"), with no more decimals than the token has." },
         recipientAddress: ADDRESS_PROPERTY,
         format: { type: "string", enum: ["png", "svg", "text"], description: "QR output format, default png. Use \"text\" when the user works in a terminal or any text-only interface: the QR code comes back as block characters (qrCodeText) to show in a code block." },
@@ -305,17 +305,22 @@ async function callTool(name: string, args: ToolArgs): Promise<ApiResult> {
 // plus used/limit/upgrade_url on a 402). Surface them so the model can explain and react.
 function formatToolResult(name: string, result: ApiResult) {
   if (result.ok) {
-    const qr = name === "toreador_generate_qr" && result.data && typeof result.data === "object" ? (result.data as { qrCodeURL?: string; qrCodeText?: string; textBackground?: string }) : null;
+    const qr = name === "toreador_generate_qr" && result.data && typeof result.data === "object" ? (result.data as { qrCodeURL?: string; qrCodeText?: string; textBackground?: string; qrContent?: string }) : null;
+    // Address-only QR code (Tron): the amount is NOT in the QR code. The assistant must say so, or the payer
+    // would scan it and expect the amount to be filled in.
+    const addressOnly = qr?.qrContent === "address"
+      ? "\n\nNote for the assistant: this QR code carries the receiving address only, not the amount and not the token. Tell the user that the payer must pick the token and type the amount in their own wallet, and that Toreador does not track or confirm this payment."
+      : "";
     // Text QR code: shown FIRST and outside the JSON, where "\n" would be escaped and the code unreadable.
     if (qr?.qrCodeText) {
       const { qrCodeText, ...rest } = result.data as Record<string, unknown>;
       const note = `Note for the assistant: show the block above to the user exactly as is, in a code block (monospace). It was drawn for a ${qr.textBackground ?? "dark"} terminal background; if the user's background is the opposite, call the tool again with the other textBackground.`;
-      return { content: [{ type: "text" as const, text: `${qrCodeText}\n\n${JSON.stringify(rest, null, 2)}\n\n${note}` }] };
+      return { content: [{ type: "text" as const, text: `${qrCodeText}\n\n${JSON.stringify(rest, null, 2)}\n\n${note}${addressOnly}` }] };
     }
     const note = qr?.qrCodeURL
       ? "\n\nNote for the assistant: qrCodeURL is a base64 PNG data URI that the client may render as an image."
       : "";
-    return { content: [{ type: "text" as const, text: JSON.stringify(result.data, null, 2) + note }] };
+    return { content: [{ type: "text" as const, text: JSON.stringify(result.data, null, 2) + note + addressOnly }] };
   }
 
   const body = (result.data && typeof result.data === "object") ? result.data as { error?: string; error_details?: Record<string, unknown> } : {};
